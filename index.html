@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:">
+<title>Sancak haritası</title>
+<style>
+:root{--ink:#e9e4d2;--dim:#9fa99b;--bg:#16211d;--panel:#1d2b26;--line:#30423a;--paper:#d8c79a;--paper2:#b89f6a;--gold:#f5b83d;
+ --self:#f5b83d;--member:#5fdc6a;--ally:#ee8bf0;--neutral:#f4f4f0;--enemy:#ff5d55}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--ink);font:15px/1.45 "Avenir Next","Segoe UI Variable Text","Segoe UI",Cantarell,"Noto Sans",sans-serif}
+button{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:auto minmax(290px,370px);justify-content:center;gap:28px;min-height:100%;padding:24px;align-items:start;align-content:start}
+.sheet{--s:min(calc(100vh - 48px),calc(100vw - 446px));width:var(--s);height:var(--s);padding:calc(var(--s)*.032);background:var(--paper);
+ box-shadow:inset 0 0 0 3px var(--paper2),inset 0 0 40px #8f743b66;
+ clip-path:polygon(0 1%,2% 1%,2% 0,31% 0,31% .8%,58% .8%,58% 0,99% 0,99% 1.4%,100% 1.4%,100% 37%,99.2% 37%,99.2% 64%,100% 64%,100% 99%,98.4% 99%,98.4% 100%,66% 100%,66% 99.2%,24% 99.2%,24% 100%,1.2% 100%,1.2% 98.6%,0 98.6%,0 71%,.8% 71%,.8% 42%,0 42%)}
+.map{position:relative;width:100%;height:100%;cursor:crosshair;outline:none;touch-action:manipulation}
+.map:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+canvas,svg{position:absolute;inset:0;width:100%;height:100%;display:block}
+canvas{image-rendering:pixelated}
+svg text{font:700 5.6px "Avenir Next","Segoe UI",Cantarell,"Noto Sans",sans-serif;text-anchor:middle;fill:#fff;paint-order:stroke;stroke:#10160fd9;stroke-width:1.7px;stroke-linejoin:round}
+.claim{transition:opacity .15s}
+.has-focus .claim:not(.on){opacity:.35}
+aside{display:flex;flex-direction:column;gap:20px;padding-top:6px;min-width:0}
+h1{font-size:27px;line-height:1.1;margin:0 0 6px;font-weight:700;letter-spacing:-.01em}
+.meta{color:var(--dim);margin:0}
+.num{font-variant-numeric:tabular-nums}
+.spot{background:var(--panel);border-left:4px solid var(--c,var(--line));padding:12px 14px;min-height:92px}
+.spot b{display:block;font-size:17px;overflow-wrap:anywhere}
+.spot p{margin:2px 0 0;color:var(--dim)}
+.toggles{display:flex;flex-wrap:wrap;gap:8px}
+.toggles button{background:none;border:1px solid var(--line);padding:8px 12px;cursor:pointer;display:flex;gap:8px;align-items:center;min-height:40px}
+.toggles button:hover{border-color:var(--dim)}
+.toggles button[aria-pressed=true]{background:#2b3f36;border-color:#6d8b7a}
+.toggles i{width:12px;height:12px;border:1px solid #fff9;background:none}
+.toggles [aria-pressed=true] i.free{background:#7fe3ff}
+.toggles [aria-pressed=true] i.grid{background:linear-gradient(90deg,#fff0 45%,#fff 45% 55%,#fff0 55%),linear-gradient(#fff0 45%,#fff 45% 55%,#fff0 55%)}
+button:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+h2{font-size:15px;margin:0 0 4px;font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li button{width:100%;display:grid;grid-template-columns:26px 1fr auto;gap:0 11px;align-items:center;text-align:left;background:none;border:0;border-top:1px solid var(--line);padding:9px 6px 9px 2px;cursor:pointer}
+li button:hover,li button.on{background:var(--panel)}
+li strong{font-weight:600;overflow-wrap:anywhere}
+li small{grid-column:2;color:var(--dim);font-size:13px}
+li .far{grid-row:1/3;grid-column:3;text-align:right;color:var(--dim);font-size:13px}
+li svg{position:static;width:26px;height:34px;grid-row:1/3}
+.empty{color:var(--dim);border-top:1px solid var(--line);padding:10px 0;margin:0}
+.foot{color:var(--dim);font-size:13px;margin:0}
+.gate{display:none;min-height:100%;place-content:center;justify-items:start;padding:32px;max-width:520px;margin:auto}
+.gate code{background:var(--panel);padding:3px 8px;font-size:17px}
+.gate p{margin:8px 0;color:var(--dim)}
+.off .app{display:none}.off .gate{display:grid}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr);padding:12px;gap:16px}.sheet{--s:calc(100vw - 24px)}aside{gap:16px}svg text{font-size:7.5px;stroke-width:2px}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body class="off">
+<main class="app">
+  <div class="sheet"><div class="map" id="map" tabindex="0" role="application" aria-label="Claim haritası. Ok tuşlarıyla chunk seç."><canvas id="land" width="272" height="272"></canvas><svg id="over" viewBox="0 0 272 272" aria-hidden="true"></svg></div></div>
+  <aside>
+    <header><h1>Sancak haritası</h1><p class="meta num" id="where"></p></header>
+    <div class="spot" id="spot" aria-live="polite"></div>
+    <div class="toggles">
+      <button id="tFree" aria-pressed="false"><i class="free"></i>Sancak dikebileceğim yerler</button>
+      <button id="tGrid" aria-pressed="false"><i class="grid"></i>Chunk çizgileri</button>
+    </div>
+    <section><h2 id="count"></h2><ul id="list"></ul></section>
+    <p class="foot">Bu harita çekildiği anı gösterir. Yenilemek için oyunda <b>/f claim harita</b> yaz. Linki alan herkes bu konumu görür.</p>
+  </aside>
+</main>
+<main class="gate"><h1 id="gateTitle">Haritan oyunda hazırlanıyor</h1><p id="gateText">Oyunda bulunduğun yerde şu komutu yaz ve gelen linke tıkla:</p><p><code>/f claim harita</code></p></main>
+<script>
+"use strict";
+/* Veri yalnızca adresin # kısmındadır; tarayıcı bunu sunucuya göndermez. Link elle değiştirilebilir:
+   bütün metinler textContent ile basılır, sayılar sınırlanır. Biçim: map/FORMAT.md */
+const $=id=>document.getElementById(id), NS="http://www.w3.org/2000/svg";
+const REL=[["self","Senin"],["member","Fraksiyonun"],["ally","Müttefik"],["neutral","Tarafsız"],["enemy","Düşman"]];
+const WORLDS=["Overworld","Nether","End","Diğer dünya"];
+/* sınıf: [renk, doku şiddeti] */
+const LAND=[["#c9b88a",3],["#3f6fd1",5],["#2f56ab",4],["#74a848",10],["#3f7a33",20],["#2c5a3c",18],["#dfd29a",6],["#83857f",11],["#f1f5f5",4],["#a3c0f3",5],
+ ["#8d6844",9],["#b0a552",11],["#8d7a86",9],["#4f9a1f",22],["#e0641d",16],["#712d2b",12],["#dcdca2",7],["#b85f2f",12],["#5b6b3a",13],["#eba6cc",14],["#1f8079",15],["#8f2430",16]];
+const el=(n,a={},p)=>{const e=document.createElementNS(NS,n);for(const k in a)e.setAttribute(k,a[k]);if(p)p.append(e);return e};
+const rnd=(x,y,s=0)=>{let h=Math.imul(x+s*131,374761393)+Math.imul(y+s*17,668265263);h=Math.imul(h^h>>>13,1274126177);return((h^h>>>16)>>>0)/4294967296};
+
+async function decode(s){
+  if(s.length>20000)throw 0;
+  const bin=atob(s.replace(/-/g,"+").replace(/_/g,"/")),raw=Uint8Array.from(bin,c=>c.charCodeAt(0));
+  const rd=new Blob([raw]).stream().pipeThrough(new DecompressionStream("deflate-raw")).getReader();
+  let parts=[],n=0;for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(n>65536)throw 0;parts.push(value)}
+  const b=new Uint8Array(n);n=0;for(const p of parts){b.set(p,n);n+=p.length}
+  const v=new DataView(b.buffer);let o=0;const u8=()=>v.getUint8(o++),i16=()=>(o+=2,v.getInt16(o-2)),i32=()=>(o+=4,v.getInt32(o-4));
+  if(u8()!==1)throw 0;
+  const m={world:u8(),cx:i32(),cz:i32(),px:u8()&15,pz:u8()&15,yaw:u8()*360/256,time:(o+=4,v.getUint32(o-4))*1000,size:u8(),res:u8(),claims:[]};
+  if(m.size!==17||![1,2,4].includes(m.res))throw 0;
+  for(let i=u8();i>0;i--){const f=u8(),x=i16(),z=i16(),l=u8();m.claims.push({rel:Math.min(f&7,4),shared:!!(f&128),x,z,name:new TextDecoder().decode(b.subarray(o,o+=l))})}
+  const S=m.size,take=k=>{if(o+k>b.length)throw 0;return b.subarray(o,o+=k)};
+  m.grid=take(S*S);const bits=take(Math.ceil(S*S/8));m.free=i=>bits[i>>3]>>(i&7)&1;m.land=take(S*S*m.res*m.res);
+  return m;
+}
+
+function drawLand(m){
+  const N=m.size*16,c=$("land").getContext("2d"),img=c.createImageData(N,N),W=m.size*m.res,step=16/m.res;
+  const rgb=LAND.map(([h])=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)));
+  const cls=(x,y)=>m.land[Math.max(0,Math.min(W-1,y))*W+Math.max(0,Math.min(W-1,x))];
+  const smooth=(x,y)=>{const g=5,ix=Math.floor(x/g),iy=Math.floor(y/g),fx=x/g-ix,fy=y/g-iy,l=(a,b,t)=>a+(b-a)*t;return l(l(rnd(ix,iy,3),rnd(ix+1,iy,3),fx),l(rnd(ix,iy+1,3),rnd(ix+1,iy+1,3),fx),fy)};
+  const at=(x,y)=>{const jx=(smooth(x,y)-.5)*step*1.5,jy=(smooth(x+97,y+41)-.5)*step*1.5;return cls(Math.floor((x+jx)/step),Math.floor((y+jy)/step))};
+  const px=new Uint8Array(N*N);for(let y=0;y<N;y++)for(let x=0;x<N;x++)px[y*N+x]=at(x,y);
+  for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+    let k=px[y*N+x]%LAND.length,[r,g,b]=rgb[k],t=(rnd(x,y)-.5)*LAND[k][1]*1.6+(smooth(x*.35,y*.35)-.5)*22;
+    const up=y?px[y*N+x-N]:k,wet=k===1||k===2;
+    if(wet){t*=.45;if(up!==1&&up!==2)t+=26}else if(up===1||up===2)t-=20;
+    if((k===4||k===5||k===13||k===19||k===20||k===21)&&rnd(x>>1,y>>1,9)>.72)t-=20;
+    const i=(y*N+x)*4;img.data[i]=r+t;img.data[i+1]=g+t;img.data[i+2]=b+t;img.data[i+3]=255}
+  c.putImageData(img,0,0);
+}
+
+function banner(color,parent,x,y,s=1){const g=el("g",{transform:`translate(${x} ${y}) scale(${s})`},parent);
+  el("path",{d:"M-4.5-13h9v12l-2.2-2.4L0-1l-2.3-2.4L-4.5-1z",fill:color,stroke:"#14100a","stroke-width":1.3,"stroke-linejoin":"miter"},g);
+  el("path",{d:"M-6-14.2H6",stroke:"#5a3d1e","stroke-width":1.8},g);el("path",{d:"M0-11.4l2 3-2 3-2-3z",fill:"#14100a",opacity:.55},g);return g}
+
+function start(m){
+  const S=m.size,H=S>>1,svg=$("over"),map=$("map"),css=r=>`var(--${REL[r][0]})`;
+  const ox=(m.cx-H)*16,oz=(m.cz-H)*16,px=H*16+m.px,pz=H*16+m.pz;
+  drawLand(m);svg.replaceChildren();
+  const gFree=el("g",{visibility:"hidden"},svg),gGrid=el("g",{visibility:"hidden",stroke:"#0b120f","stroke-opacity":.38,"stroke-width":.5},svg);
+  for(let i=1;i<S;i++)el("path",{d:`M${i*16} 0V${S*16}M0 ${i*16}H${S*16}`},gGrid);
+  for(let i=0;i<S*S;i++)if(m.free(i)&&!m.grid[i])el("rect",{x:i%S*16+1,y:(i/S|0)*16+1,width:14,height:14,fill:"#7fe3ff","fill-opacity":.38,stroke:"#dff8ff","stroke-width":.7},gFree);
+  const claims=m.claims.map((c,i)=>{const g=el("g",{class:"claim"},svg),own=(x,z)=>x>=0&&z>=0&&x<S&&z<S&&m.grid[z*S+x]===i+1;let fill="",edge="",n=0;
+    for(let z=0;z<S;z++)for(let x=0;x<S;x++)if(own(x,z)){n++;const X=x*16,Z=z*16;fill+=`M${X} ${Z}h16v16h-16z`;
+      if(!own(x,z-1)&&z)edge+=`M${X} ${Z}h16`;if(!own(x,z+1)&&z<S-1)edge+=`M${X} ${Z+16}h16`;if(!own(x-1,z)&&x)edge+=`M${X} ${Z}v16`;if(!own(x+1,z)&&x<S-1)edge+=`M${X+16} ${Z}v16`}
+    el("path",{d:fill,fill:css(c.rel),"fill-opacity":.2},g);el("path",{d:edge,fill:"none",stroke:"#10160f","stroke-width":3.4,"stroke-linecap":"square"},g);
+    el("path",{d:edge,fill:"none",stroke:css(c.rel),"stroke-width":1.7,"stroke-linecap":"square"},g);return{...c,g,n,i}});
+  // Kendi claim'lerin komşu sınırlarının üstünde görünsün.
+  [...claims].sort((a,b)=>b.rel-a.rel).forEach(c=>svg.append(c.g));
+  for(const c of claims){if(c.x<0||c.z<0||c.x>=S*16||c.z>=S*16)continue;banner(css(c.rel),c.g,c.x,c.z+1);
+    const t=el("text",{x:Math.max(24,Math.min(S*16-24,c.x)),y:c.z+8.5},c.g);t.textContent=c.name}
+  const sel=el("rect",{width:16,height:16,fill:"none",stroke:"#fff","stroke-width":1.2,visibility:"hidden"},svg);
+  const me=el("g",{transform:`translate(${px} ${pz})`},svg);el("path",{d:"M0-6.5L4.6 5 0 2.6-4.6 5z",fill:"#fff",stroke:"#10160f","stroke-width":1.4,"stroke-linejoin":"round",transform:`rotate(${m.yaw+180})`},me);
+
+  const date=new Date(m.time);
+  $("where").textContent=`${WORLDS[Math.min(m.world,3)]}, ${ox+px} / ${oz+pz}. ${date.toLocaleString("tr-TR",{day:"numeric",month:"long",hour:"2-digit",minute:"2-digit"})}`;
+  const DIR=["doğu","güneydoğu","güney","güneybatı","batı","kuzeybatı","kuzey","kuzeydoğu"];
+  const far=(x,z)=>{const dx=x-px,dz=z-pz,d=Math.round(Math.hypot(dx,dz));return d<8?"buradasın":`${d} blok ${DIR[(Math.round(Math.atan2(dz,dx)/Math.PI*4)+8)%8]}`};
+  const spot=(color,title,...lines)=>{const s=$("spot");s.style.setProperty("--c",color);s.replaceChildren();const b=document.createElement("b");b.textContent=title;s.append(b);for(const l of lines){const p=document.createElement("p");p.className="num";p.textContent=l;s.append(p)}};
+  const kind=c=>REL[c.rel][1]+(c.shared?", ortak claim":"");
+  let locked=-1;
+  const focus=i=>{map.classList.toggle("has-focus",i>=0);claims.forEach(c=>c.g.classList.toggle("on",c.i===i));document.querySelectorAll("#list button").forEach(b=>b.classList.toggle("on",+b.dataset.i===i))};
+  const show=(x,z)=>{sel.setAttribute("x",x*16);sel.setAttribute("y",z*16);sel.setAttribute("visibility","visible");
+    const i=z*S+x,c=claims[m.grid[i]-1],at=`Blok ${ox+x*16} / ${oz+z*16}, ${far(x*16+8,z*16+8)}`;
+    if(c)spot(css(c.rel),c.name,kind(c),at);
+    else if(m.free(i))spot("#7fe3ff","Vahşi doğa","Buraya sancak dikebilirsin",at);
+    else spot("var(--line)","Vahşi doğa","Buraya sancak dikemezsin: başka bir claim çok yakın ya da bölge kapalı",at);
+    focus(c?c.i:-1)};
+  const idle=()=>{sel.setAttribute("visibility","hidden");locked=-1;focus(-1);const c=claims[m.grid[H*S+H]-1];
+    if(c)spot(css(c.rel),c.name,"Şu an bu claim'in içindesin",kind(c));else spot("var(--line)","Vahşi doğadasın",m.free(H*S+H)?"Bulunduğun yere sancak dikebilirsin":"Bulunduğun yere sancak dikemezsin","Ayrıntı için haritada bir yere dokun")};
+  const cell=e=>{const r=map.getBoundingClientRect(),f=v=>Math.max(0,Math.min(S-1,Math.floor(v*S)));return[f((e.clientX-r.left)/r.width),f((e.clientY-r.top)/r.height)]};
+  map.onpointermove=e=>{if(e.pointerType==="mouse"&&locked<0)show(...cell(e))};
+  map.onpointerleave=()=>{if(locked<0)idle()};
+  let kx=H,kz=H;
+  map.onclick=e=>{const[x,z]=cell(e),i=z*S+x;kx=x;kz=z;if(locked===i)idle();else{show(x,z);locked=i}};
+  map.onkeydown=e=>{const d={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];if(e.key==="Escape")return idle();if(!d)return;e.preventDefault();
+    kx=Math.max(0,Math.min(S-1,kx+d[0]));kz=Math.max(0,Math.min(S-1,kz+d[1]));show(kx,kz);locked=kz*S+kx};
+  for(const[id,g]of[["tFree",gFree],["tGrid",gGrid]]){const b=$(id);b.setAttribute("aria-pressed","false");b.onclick=()=>{const on=b.getAttribute("aria-pressed")!=="true";b.setAttribute("aria-pressed",on);g.setAttribute("visibility",on?"visible":"hidden")}}
+  const list=$("list");list.replaceChildren();document.querySelectorAll(".empty").forEach(e=>e.remove());
+  $("count").textContent=claims.length?`Çevrede ${claims.length} claim`:"Çevrede claim yok";
+  if(!claims.length){const p=document.createElement("p");p.className="empty";p.textContent="Bu alanda komşun yok.";list.after(p)}
+  claims.map(c=>({c,d:Math.hypot(c.x-px,c.z-pz)})).sort((a,b)=>a.d-b.d).forEach(({c})=>{const li=document.createElement("li"),b=document.createElement("button");b.dataset.i=c.i;
+    const s=el("svg",{viewBox:"-7 -16 14 18"},b);banner(css(c.rel),s,0,0);
+    const n=document.createElement("strong"),k=document.createElement("small"),f=document.createElement("span");n.textContent=c.name;k.textContent=kind(c);f.className="far num";f.textContent=far(c.x,c.z);b.append(n,f,k);
+    b.onclick=()=>{const x=Math.max(0,Math.min(S-1,c.x>>4)),z=Math.max(0,Math.min(S-1,c.z>>4));show(x,z);focus(c.i);locked=z*S+x};li.append(b);list.append(li)});
+  idle();document.body.classList.remove("off");
+}
+async function load(){
+  const h=location.hash.slice(1);document.body.classList.add("off");if(!h)return;
+  try{start(await decode(h))}catch{document.body.classList.add("off");$("gateTitle").textContent="Bu link okunamadı";$("gateText").textContent="Link eksik kopyalanmış olabilir. Oyunda komutu yeniden yaz ve gelen linke tıkla:"}
+}
+addEventListener("hashchange",load);load();
+</script>
+</body>
+</html>
